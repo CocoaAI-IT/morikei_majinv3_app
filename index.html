@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- CSP設定追加 -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self'; 
+    script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; 
+    style-src 'self' 'unsafe-inline'; 
+    connect-src 'self' https://cdn.jsdelivr.net;
+    img-src 'self' data: blob:;
+  ">
+  <title>Majin PPTX Generator Web</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: "Yu Gothic Medium", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background: #f2f5fb;
+      color: #1f1f1f;
+      min-height: 100vh;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 24px 32px 16px;
+      background: linear-gradient(135deg, #D24827, #E85840);
+      color: #ffffff;
+      box-shadow: 0 6px 24px rgba(210, 72, 39, 0.3);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    header p {
+      margin: 8px 0 0;
+      font-size: 14px;
+      opacity: 0.85;
+    }
+
+    main {
+      flex: 1;
+      padding: 24px 32px 40px;
+      display: grid;
+      grid-template-columns: minmax(480px, 1.4fr) minmax(320px, 1fr);
+      gap: 24px;
+    }
+
+    .panel {
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(210, 72, 39, 0.08);
+      border: 1px solid rgba(210, 72, 39, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 18px 24px;
+      background: linear-gradient(135deg, #D24827, #E85840);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-content {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    textarea#slideDataInput {
+      width: 100%;
+      min-height: 520px;
+      font-family: "Fira Code", "Consolas", monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 16px;
+      border-radius: 12px;
+      border: 2px solid #d8e2f1;
+      background: #f8f9fb;
+      resize: vertical;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    textarea#slideDataInput:focus {
+      outline: none;
+      border-color: #D24827;
+      box-shadow: 0 0 0 4px rgba(210, 72, 39, 0.15);
+      background: #ffffff;
+    }
+
+    .control-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button, .button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #ff9500, #ffb142);
+      color: #ffffff;
+      box-shadow: 0 10px 18px rgba(255, 149, 0, 0.35);
+    }
+
+    button.secondary {
+      background: #fce4e0;
+      color: #D24827;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    button:not(:disabled):hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 20px rgba(255, 149, 0, 0.30);
+    }
+
+    .status-banner {
+      border-radius: 12px;
+      padding: 16px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-banner[data-type="idle"] {
+      display: none;
+    }
+
+    .status-banner[data-type="info"] {
+      background: #fce4e0;
+      color: #D24827;
+      border: 1px solid #f8c9c1;
+    }
+
+    .status-banner[data-type="success"] {
+      background: #e8f5e9;
+      color: #1b5e20;
+      border: 1px solid #c8e6c9;
+    }
+
+    .status-banner[data-type="error"] {
+      background: #ffebee;
+      color: #c62828;
+      border: 1px solid #ffcdd2;
+    }
+
+    .status-banner[data-type="warning"] {
+      background: #fff3e0;
+      color: #e65100;
+      border: 1px solid #ffe0b2;
+    }
+
+    .settings-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+    }
+
+    .checkbox-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #D24827;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+    }
+
+    label.field-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #D24827;
+    }
+
+    input[type="text"], input[type="number"], input[type="color"] {
+      width: 100%;
+      border-radius: 10px;
+      border: 2px solid #d8e2f1;
+      background: #f8f9fb;
+      padding: 12px 14px;
+      font-size: 14px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input[type="color"] {
+      padding: 0;
+      height: 46px;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    input[type="color"]:focus {
+      outline: none;
+      border-color: #D24827;
+      box-shadow: 0 0 0 4px rgba(210, 72, 39, 0.15);
+      background: #ffffff;
+    }
+
+    .select-field {
+      width: 100%;
+      border-radius: 10px;
+      border: 2px solid #d8e2f1;
+      background: #f8f9fb;
+      padding: 12px 14px;
+      font-size: 14px;
+    }
+
+    fieldset {
+      border: 1px solid rgba(210, 72, 39, 0.12);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin: 0;
+    }
+
+    legend {
+      padding: 0 8px;
+      font-weight: 700;
+      color: #D24827;
+    }
+
+    #libraryStatus {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .library-status-item {
+      margin: 4px 0;
+    }
+
+    @media (max-width: 1080px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      textarea#slideDataInput {
+        min-height: 420px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Majin PowerPoint Generator</h1>
+    <p>JSON定義からPPTXを生成するWebアプリ（セキュア版）</p>
+  </header>
+  <main>
+    <section class="panel">
+      <div class="panel-header">
+        <span>スライド定義 JSON</span>
+        <div class="control-row">
+          <select id="presetSelect" class="select-field"></select>
+          <button id="loadPresetBtn" class="secondary" title="選択中のプリセットを読み込み">
+            プリセット読込
+          </button>
+        </div>
+      </div>
+      <div class="panel-content">
+        <div class="control-row">
+          <button id="formatJsonBtn" class="secondary">JSON整形</button>
+          <label class="button secondary" for="importJsonInput">ファイル読込</label>
+          <input id="importJsonInput" type="file" accept="application/json" hidden />
+          <button id="downloadJsonBtn" class="secondary">JSONダウンロード</button>
+        </div>
+        <textarea id="slideDataInput" spellcheck="false" autocomplete="off"></textarea>
+        <div id="statusBanner" class="status-banner" data-type="idle"></div>
+        <div id="libraryStatus"></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-header">
+        <span>テーマ・メタ情報設定</span>
+        <button id="generateBtn" class="primary" disabled>PPTXを生成</button>
+      </div>
+      <div class="panel-content">
+        <div class="settings-group">
+          <fieldset>
+            <legend>テーマカラー</legend>
+            <div class="settings-grid">
+              <div>
+                <label class="field-label" for="primaryColorInput">プライマリカラー</label>
+                <input id="primaryColorInput" type="color" value="#1a73e8" />
+              </div>
+              <div>
+                <label class="field-label" for="secondaryColorInput">セカンダリカラー</label>
+                <input id="secondaryColorInput" type="color" value="#ffc845" />
+              </div>
+              <div>
+                <label class="field-label" for="backgroundColorInput">背景色</label>
+                <input id="backgroundColorInput" type="color" value="#ffffff" />
+              </div>
+              <div>
+                <label class="field-label" for="accentBackgroundInput">アクセント背景</label>
+                <input id="accentBackgroundInput" type="color" value="#f4f7fb" />
+              </div>
+              <div>
+                <label class="field-label" for="textColorInput">本文色</label>
+                <input id="textColorInput" type="color" value="#1f1f1f" />
+              </div>
+              <div>
+                <label class="field-label" for="subtleTextColorInput">サブテキスト色</label>
+                <input id="subtleTextColorInput" type="color" value="#5f6368" />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>フォント設定</legend>
+            <div class="settings-grid">
+              <div>
+                <label class="field-label" for="fontFaceInput">メインフォント</label>
+                <input id="fontFaceInput" type="text" value="Yu Gothic Medium" />
+              </div>
+              <div>
+                <label class="field-label" for="fallbackFontsInput">フォールバックフォント（カンマ区切り）</label>
+                <input id="fallbackFontsInput" type="text" value="Hiragino Kaku Gothic ProN, Meiryo, sans-serif" />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>その他</legend>
+            <div class="settings-grid">
+              <div>
+                <label class="field-label" for="slideMarginInput">スライド余白 (inch)</label>
+                <input id="slideMarginInput" type="number" min="0" max="1.5" step="0.05" value="0.4" />
+              </div>
+              <div>
+                <label class="field-label" for="footerTextInput">フッターテキスト</label>
+                <input id="footerTextInput" type="text" placeholder="© Your Company 2025" />
+              </div>
+              <div class="checkbox-wrapper">
+                <label class="checkbox-label">
+                  <input id="autoFormatCheckbox" type="checkbox" /> JSON生成時に整形
+                </label>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>ファイル情報</legend>
+            <div class="settings-grid">
+              <div>
+                <label class="field-label" for="fileNameInput">ファイル名</label>
+                <input id="fileNameInput" type="text" placeholder="generated.pptx" maxlength="200" />
+              </div>
+              <div>
+                <label class="field-label" for="revisionInput">版数</label>
+                <input id="revisionInput" type="number" min="1" step="1" value="1" />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>メタ情報</legend>
+            <div class="settings-grid">
+              <div>
+                <label class="field-label" for="metaTitleInput">タイトル</label>
+                <input id="metaTitleInput" type="text" placeholder="Auto Generated Presentation" maxlength="200" />
+              </div>
+              <div>
+                <label class="field-label" for="metaAuthorInput">作成者</label>
+                <input id="metaAuthorInput" type="text" placeholder="" maxlength="100" />
+              </div>
+              <div>
+                <label class="field-label" for="metaCompanyInput">会社</label>
+                <input id="metaCompanyInput" type="text" placeholder="" maxlength="100" />
+              </div>
+              <div>
+                <label class="field-label" for="metaSubjectInput">件名</label>
+                <input id="metaSubjectInput" type="text" placeholder="" maxlength="200" />
+              </div>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CDNからライブラリを読み込み（順序が重要！） -->
+  <!-- SRI (Subresource Integrity) 追加推奨 -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.min.js"></script>
+
+  <script>
+    'use strict';
+    
+    // ========================================
+    // セキュリティ強化: 定数定義
+    // ========================================
+    const SECURITY_CONFIG = {
+      MAX_JSON_SIZE: 10 * 1024 * 1024, // 10MB
+      MAX_STORAGE_SIZE: 5 * 1024 * 1024, // 5MB
+      MAX_FILENAME_LENGTH: 200,
+      MAX_SLIDES: 500,
+      ALLOWED_SLIDE_TYPES: ['title', 'cover', 'content', 'closing', 'section', 'agenda']
+    };
+
+    // ========================================
+    // セキュリティ強化: バリデーション関数
+    // ========================================
+    
+    /**
+     * ファイル名のサニタイゼーション
+     */
+    function sanitizeFileName(fileName) {
+      if (!fileName || typeof fileName !== 'string') {
+        return 'slide';
+      }
+      
+      // 危険な文字を除去
+      let sanitized = fileName
+        .replace(/[^a-zA-Z0-9._\-\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF]/g, '_')
+        .replace(/\.+/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+        .substring(0, SECURITY_CONFIG.MAX_FILENAME_LENGTH);
+      
+      // 拡張子を除去
+      sanitized = sanitized.replace(/\.pptx$/i, '');
+      
+      return sanitized || 'slide';
+    }
+
+    /**
+     * 安全なJSON解析（プロトタイプ汚染対策）
+     */
+    function safeParseJson(value) {
+      try {
+        const data = JSON.parse(value);
+        
+        // プロトタイプ汚染チェック
+        if (data && typeof data === 'object') {
+          const dangerousKeys = ['__proto__', 'constructor', 'prototype'];
+          
+          function checkObject(obj, depth) {
+            if (depth > 50) {
+              throw new Error('オブジェクトの階層が深すぎます');
+            }
+            
+            if (!obj || typeof obj !== 'object') return;
+            
+            for (const key of Object.keys(obj)) {
+              if (dangerousKeys.includes(key)) {
+                throw new Error('危険なプロパティが検出されました');
+              }
+              
+              if (typeof obj[key] === 'object' && obj[key] !== null) {
+                checkObject(obj[key], depth + 1);
+              }
+            }
+          }
+          
+          checkObject(data, 0);
+        }
+        
+        return { data: data, error: null };
+      } catch (error) {
+        console.error('JSON parse error:', error);
+        return { data: null, error: error };
+      }
+    }
+
+    /**
+     * スライドデータの検証
+     */
+    function validateSlideData(data) {
+      // 配列チェック
+      if (!Array.isArray(data)) {
+        throw new Error('スライドデータは配列である必要があります');
+      }
+      
+      // スライド数制限
+      if (data.length > SECURITY_CONFIG.MAX_SLIDES) {
+        throw new Error('スライド数が多すぎます（最大' + SECURITY_CONFIG.MAX_SLIDES + '枚）');
+      }
+      
+      // 空配列チェック
+      if (data.length === 0) {
+        throw new Error('スライドが1枚もありません');
+      }
+      
+      // 各スライドの検証
+      const validatedSlides = [];
+      
+      for (let i = 0; i < data.length; i++) {
+        const slide = data[i];
+        
+        if (!slide || typeof slide !== 'object' || Array.isArray(slide)) {
+          throw new Error('スライド' + (i + 1) + 'が無効です');
+        }
+        
+        const validatedSlide = {};
+        
+        // type の検証とサニタイズ
+        if (slide.type) {
+          const type = String(slide.type).toLowerCase().trim();
+          if (SECURITY_CONFIG.ALLOWED_SLIDE_TYPES.includes(type)) {
+            validatedSlide.type = type;
+          } else {
+            console.warn('未知のスライドタイプ:', slide.type);
+            validatedSlide.type = 'content'; // デフォルト
+          }
+        } else {
+          validatedSlide.type = 'content';
+        }
+        
+        // 文字列フィールドのサニタイズ
+        const stringFields = ['title', 'subtitle', 'presenter', 'date'];
+        stringFields.forEach(function(field) {
+          if (slide[field] !== undefined && slide[field] !== null) {
+            const value = String(slide[field]).substring(0, 1000); // 長さ制限
+            if (value.trim()) {
+              validatedSlide[field] = value;
+            }
+          }
+        });
+        
+        // points配列の検証
+        if (Array.isArray(slide.points)) {
+          validatedSlide.points = slide.points
+            .filter(function(p) { return p !== null && p !== undefined; })
+            .map(function(p) { return String(p).substring(0, 2000); })
+            .slice(0, 50); // 最大50項目
+        }
+        
+        validatedSlides.push(validatedSlide);
+      }
+      
+      return validatedSlides;
+    }
+
+    // ========================================
+    // ライブラリ読み込みチェック（XSS対策版）
+    // ========================================
+    function checkLibraries() {
+      const statusDiv = document.getElementById('libraryStatus');
+      const generateBtn = document.getElementById('generateBtn');
+      
+      // 既存の内容をクリア
+      while (statusDiv.firstChild) {
+        statusDiv.removeChild(statusDiv.firstChild);
+      }
+      
+      let allLoaded = true;
+      
+      // JSZipチェック
+      const jszipDiv = document.createElement('div');
+      jszipDiv.className = 'library-status-item';
+      if (typeof JSZip === 'undefined') {
+        allLoaded = false;
+        jszipDiv.textContent = '❌ JSZip が読み込まれていません';
+      } else {
+        jszipDiv.textContent = '✅ JSZip 読み込み成功';
+      }
+      statusDiv.appendChild(jszipDiv);
+      
+      // PptxGenJSチェック
+      const pptxDiv = document.createElement('div');
+      pptxDiv.className = 'library-status-item';
+      if (typeof PptxGenJS === 'undefined') {
+        allLoaded = false;
+        pptxDiv.textContent = '❌ PptxGenJS が読み込まれていません';
+      } else {
+        pptxDiv.textContent = '✅ PptxGenJS 読み込み成功';
+      }
+      statusDiv.appendChild(pptxDiv);
+      
+      // スタイル設定
+      statusDiv.style.background = allLoaded ? '#e8f5e9' : '#ffebee';
+      statusDiv.style.color = allLoaded ? '#1b5e20' : '#c62828';
+      statusDiv.style.border = allLoaded ? '1px solid #c8e6c9' : '1px solid #ffcdd2';
+      statusDiv.style.padding = '12px';
+      statusDiv.style.borderRadius = '8px';
+      statusDiv.style.marginTop = '10px';
+      
+      if (allLoaded) {
+        generateBtn.disabled = false;
+        updateStatus("success", "ライブラリの読み込みが完了しました");
+      } else {
+        generateBtn.disabled = true;
+        updateStatus("error", "ライブラリの読み込みに失敗しました");
+      }
+      
+      return allLoaded;
+    }
+
+    // ========================================
+    // サンプルプリセット定義
+    // ========================================
+    const SAMPLE_PRESETS = [
+      {
+        id: "full-sample",
+        label: "標準サンプルデッキ",
+        description: "全スライドタイプを含むデモデータ",
+        data: [
+          {
+            "type": "title",
+            "title": "テクノロジー株式会社 2025 事業計画",
+            "subtitle": "PPTXGenJS 自動生成デモ",
+            "date": "2025.10.02",
+            "presenter": "もりけい"
+          },
+          {
+            "type": "content",
+            "title": "2024年度の実績ハイライト",
+            "points": [
+              "売上高は前年比 +38% を達成",
+              "大型アカウント3社を新規獲得",
+              "サポートCSAT 4.7 / 5.0 を継続",
+              "チーム体制を2部門から3部門へ再編"
+            ]
+          },
+          {
+            "type": "content",
+            "title": "2025年度の戦略",
+            "points": [
+              "プロダクトの深化",
+              "マーケット拡大",
+              "組織強化"
+            ]
+          },
+          {
+            "type": "closing",
+            "title": "ご清聴ありがとうございました",
+            "subtitle": "ご質問・ご連絡: info@example-tech.jp"
+          }
+        ]
+      }
+    ];
+
+    const DEFAULT_PRESET_ID = "full-sample";
+
+    function getPresetById(id) {
+      return SAMPLE_PRESETS.find(function(preset) { return preset.id === id; }) || SAMPLE_PRESETS[0];
+    }
+
+    // ========================================
+    // メインアプリケーション
+    // ========================================
+    const STORAGE_KEYS = {
+      slideData: "majin-pptx-slideData",
+      meta: "majin-pptx-meta",
+      theme: "majin-pptx-theme"
+    };
+
+    const elements = {
+      presetSelect: document.getElementById("presetSelect"),
+      loadPresetBtn: document.getElementById("loadPresetBtn"),
+      formatJsonBtn: document.getElementById("formatJsonBtn"),
+      slideDataInput: document.getElementById("slideDataInput"),
+      importJsonInput: document.getElementById("importJsonInput"),
+      downloadJsonBtn: document.getElementById("downloadJsonBtn"),
+      generateBtn: document.getElementById("generateBtn"),
+      statusBanner: document.getElementById("statusBanner"),
+      fileNameInput: document.getElementById("fileNameInput"),
+      revisionInput: document.getElementById("revisionInput"),
+      metaTitleInput: document.getElementById("metaTitleInput"),
+      metaAuthorInput: document.getElementById("metaAuthorInput"),
+      metaCompanyInput: document.getElementById("metaCompanyInput"),
+      metaSubjectInput: document.getElementById("metaSubjectInput"),
+      primaryColorInput: document.getElementById("primaryColorInput"),
+      secondaryColorInput: document.getElementById("secondaryColorInput"),
+      backgroundColorInput: document.getElementById("backgroundColorInput"),
+      accentBackgroundInput: document.getElementById("accentBackgroundInput"),
+      textColorInput: document.getElementById("textColorInput"),
+      subtleTextColorInput: document.getElementById("subtleTextColorInput"),
+      fontFaceInput: document.getElementById("fontFaceInput"),
+      fallbackFontsInput: document.getElementById("fallbackFontsInput"),
+      slideMarginInput: document.getElementById("slideMarginInput"),
+      footerTextInput: document.getElementById("footerTextInput"),
+      autoFormatCheckbox: document.getElementById("autoFormatCheckbox")
+    };
+
+    /**
+     * ステータス更新（XSS対策版）
+     */
+    function updateStatus(type, message) {
+      const banner = elements.statusBanner;
+      banner.dataset.type = type;
+      // textContent を使用してXSS対策
+      banner.textContent = String(message || "");
+    }
+
+    function formatJson(pretty) {
+      if (pretty === undefined) pretty = true;
+      
+      const rawValue = elements.slideDataInput.value || "";
+      
+      // サイズチェック
+      if (rawValue.length > SECURITY_CONFIG.MAX_JSON_SIZE) {
+        updateStatus("error", "JSONデータが大きすぎます");
+        return false;
+      }
+      
+      const result = safeParseJson(rawValue);
+      if (result.error) {
+        updateStatus("error", "JSON形式が正しくありません");
+        return false;
+      }
+      
+      try {
+        if (pretty) {
+          elements.slideDataInput.value = JSON.stringify(result.data, null, 2);
+        } else {
+          elements.slideDataInput.value = JSON.stringify(result.data);
+        }
+        persistSlideData();
+        updateStatus("success", "JSONを整形しました");
+        return true;
+      } catch (e) {
+        console.error('Format error:', e);
+        updateStatus("error", "整形に失敗しました");
+        return false;
+      }
+    }
+
+    function readThemeConfig() {
+      const fallbackFontsRaw = elements.fallbackFontsInput.value || "";
+      const slideMargin = parseFloat(elements.slideMarginInput.value);
+      return {
+        primaryColor: elements.primaryColorInput.value || undefined,
+        secondaryColor: elements.secondaryColorInput.value || undefined,
+        backgroundColor: elements.backgroundColorInput.value || undefined,
+        accentBackground: elements.accentBackgroundInput.value || undefined,
+        textColor: elements.textColorInput.value || undefined,
+        subtleTextColor: elements.subtleTextColorInput.value || undefined,
+        fontFace: elements.fontFaceInput.value || undefined,
+        fallbackFonts: fallbackFontsRaw
+          .split(",")
+          .map(function(entry) { return entry.trim(); })
+          .filter(Boolean),
+        slideMargin: Number.isFinite(slideMargin) ? slideMargin : undefined,
+        footerText: elements.footerTextInput.value || undefined
+      };
+    }
+
+    function readMetaConfig() {
+      return {
+        title: elements.metaTitleInput.value || undefined,
+        author: elements.metaAuthorInput.value || undefined,
+        company: elements.metaCompanyInput.value || undefined,
+        subject: elements.metaSubjectInput.value || undefined,
+        revision: elements.revisionInput.value || undefined
+      };
+    }
+
+    function persistSlideData() {
+      if (!window.localStorage) return;
+      
+      const dataToSave = elements.slideDataInput.value || "";
+      
+      // サイズ制限チェック
+      if (dataToSave.length > SECURITY_CONFIG.MAX_STORAGE_SIZE) {
+        updateStatus("warning", "データが大きすぎるため保存できません");
+        return;
+      }
+      
+      try {
+        localStorage.setItem(STORAGE_KEYS.slideData, dataToSave);
+      } catch (e) {
+        if (e.name === 'QuotaExceededError') {
+          updateStatus("warning", "ストレージ容量を超えています");
+        }
+        console.error('Storage error:', e);
+      }
+    }
+
+    function persistTheme() {
+      if (!window.localStorage) return;
+      try {
+        const payload = JSON.stringify({
+          theme: readThemeConfig(),
+          meta: readMetaConfig(),
+          fileName: elements.fileNameInput.value || "",
+          autoFormat: !!elements.autoFormatCheckbox.checked
+        });
+        localStorage.setItem(STORAGE_KEYS.theme, payload);
+      } catch (e) {
+        console.error('Storage error:', e);
+      }
+    }
+
+    function restoreFromStorage() {
+      if (!window.localStorage) return false;
+      let restored = false;
+      
+      try {
+        const savedJson = localStorage.getItem(STORAGE_KEYS.slideData);
+        if (savedJson) {
+          elements.slideDataInput.value = savedJson;
+          restored = true;
+        }
+      } catch (e) {
+        console.error('Restore error:', e);
+      }
+
+      try {
+        const savedMeta = localStorage.getItem(STORAGE_KEYS.theme);
+        if (savedMeta) {
+          const payload = JSON.parse(savedMeta);
+          const theme = payload.theme || {};
+          const meta = payload.meta || {};
+          const fileName = payload.fileName;
+          applyThemeConfig(theme);
+          applyMetaConfig(meta, fileName);
+          if (typeof payload.autoFormat === "boolean") {
+            elements.autoFormatCheckbox.checked = payload.autoFormat;
+          }
+          restored = true;
+        }
+      } catch (e) {
+        console.error('Restore error:', e);
+      }
+
+      return restored;
+    }
+
+    function applyThemeConfig(theme) {
+      if (theme.primaryColor) elements.primaryColorInput.value = theme.primaryColor;
+      if (theme.secondaryColor) elements.secondaryColorInput.value = theme.secondaryColor;
+      if (theme.backgroundColor) elements.backgroundColorInput.value = theme.backgroundColor;
+      if (theme.accentBackground) elements.accentBackgroundInput.value = theme.accentBackground;
+      if (theme.textColor) elements.textColorInput.value = theme.textColor;
+      if (theme.subtleTextColor) elements.subtleTextColorInput.value = theme.subtleTextColor;
+      if (theme.fontFace) elements.fontFaceInput.value = theme.fontFace;
+      if (Array.isArray(theme.fallbackFonts) && theme.fallbackFonts.length) {
+        elements.fallbackFontsInput.value = theme.fallbackFonts.join(", ");
+      }
+      if (Number.isFinite(theme.slideMargin)) {
+        elements.slideMarginInput.value = theme.slideMargin;
+      }
+      if (theme.footerText) {
+        elements.footerTextInput.value = theme.footerText;
+      }
+    }
+
+    function applyMetaConfig(meta, fileName) {
+      if (fileName) elements.fileNameInput.value = fileName;
+      if (meta && meta.title) elements.metaTitleInput.value = meta.title;
+      if (meta && meta.author) elements.metaAuthorInput.value = meta.author;
+      if (meta && meta.company) elements.metaCompanyInput.value = meta.company;
+      if (meta && meta.subject) elements.metaSubjectInput.value = meta.subject;
+      if (meta && meta.revision) elements.revisionInput.value = meta.revision;
+    }
+
+    function populatePresetSelect() {
+      SAMPLE_PRESETS.forEach(function(preset) {
+        const option = document.createElement("option");
+        option.value = preset.id;
+        option.textContent = preset.label;
+        elements.presetSelect.appendChild(option);
+      });
+      elements.presetSelect.value = DEFAULT_PRESET_ID;
+    }
+
+    function loadPreset(presetId, options) {
+      if (!options) options = {};
+      const announce = options.announce !== false;
+      const preset = getPresetById(presetId);
+      if (!preset) {
+        updateStatus("error", "プリセットが見つかりませんでした");
+        return;
+      }
+      elements.slideDataInput.value = JSON.stringify(preset.data, null, 2);
+      persistSlideData();
+      if (announce) {
+        updateStatus("info", preset.label + " を読み込みました");
+      }
+    }
+
+    function handleFileImport(event) {
+      const files = event.target.files;
+      const file = files ? files[0] : null;
+      if (!file) return;
+
+      // ファイルサイズチェック
+      if (file.size > SECURITY_CONFIG.MAX_JSON_SIZE) {
+        updateStatus("error", "ファイルサイズが大きすぎます");
+        event.target.value = "";
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function() {
+        const text = String(reader.result || "");
+        elements.slideDataInput.value = text;
+        persistSlideData();
+        updateStatus("success", "ファイルを読み込みました");
+      };
+      reader.onerror = function() {
+        updateStatus("error", "ファイルの読み込みに失敗しました");
+      };
+      reader.readAsText(file, "utf-8");
+      event.target.value = "";
+    }
+
+    function handleDownloadJson() {
+      const blob = new Blob([elements.slideDataInput.value || ""], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const rawFileName = elements.fileNameInput.value || "slide-data";
+      const sanitizedName = sanitizeFileName(rawFileName);
+      const fileName = sanitizedName + ".json";
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      updateStatus("info", "JSONをダウンロードしました");
+    }
+
+    async function handleGenerate() {
+      // ライブラリ読み込みチェック
+      if (typeof PptxGenJS === 'undefined') {
+        updateStatus("error", "ライブラリが読み込まれていません");
+        return;
+      }
+      
+      const raw = elements.slideDataInput.value || "";
+      
+      // サイズチェック
+      if (raw.length > SECURITY_CONFIG.MAX_JSON_SIZE) {
+        updateStatus("error", "データサイズが大きすぎます");
+        return;
+      }
+      
+      // JSON解析
+      const result = safeParseJson(raw);
+      if (result.error) {
+        updateStatus("error", "JSON形式が正しくありません");
+        return;
+      }
+      
+      // データ検証
+      let validatedData;
+      try {
+        validatedData = validateSlideData(result.data);
+      } catch (validationError) {
+        console.error('Validation failed:', validationError);
+        updateStatus("error", validationError.message);
+        return;
+      }
+
+      if (elements.autoFormatCheckbox.checked) {
+        elements.slideDataInput.value = JSON.stringify(validatedData, null, 2);
+        persistSlideData();
+      }
+
+      const theme = readThemeConfig();
+      const meta = readMetaConfig();
+      persistTheme();
+
+      const rawFileName = elements.fileNameInput.value.trim();
+      const sanitizedName = sanitizeFileName(rawFileName || 'majin-slide-' + Date.now());
+      const fileName = sanitizedName + '.pptx';
+
+      elements.generateBtn.disabled = true;
+      updateStatus("info", "PPTXを生成中です");
+      
+      try {
+        const pptx = new PptxGenJS();
+        
+        // メタ情報設定
+        pptx.author = meta.author || "Majin PowerPoint Generator";
+        pptx.company = meta.company || "";
+        pptx.subject = meta.subject || "Auto generated presentation";
+        pptx.title = meta.title || "Generated Presentation";
+        pptx.revision = meta.revision || "1";
+        pptx.layout = "LAYOUT_WIDE";
+
+        // 各スライドを生成
+        validatedData.forEach(function(slideData) {
+          const slide = pptx.addSlide();
+          
+          if (slideData.type === "title" || slideData.type === "cover") {
+            // タイトルスライド
+            slide.background = { color: (theme.primaryColor || "#1a73e8").replace("#", "") };
+            slide.addText(slideData.title || "タイトル", {
+              x: 0.5, y: 2, w: 12.33, h: 2,
+              fontSize: 44, bold: true, color: "FFFFFF",
+              fontFace: theme.fontFace || "Yu Gothic Medium"
+            });
+            if (slideData.subtitle) {
+              slide.addText(slideData.subtitle, {
+                x: 0.5, y: 4, w: 12.33, h: 1,
+                fontSize: 24, color: "FFFFFF",
+                fontFace: theme.fontFace || "Yu Gothic Medium"
+              });
+            }
+            if (slideData.date) {
+              slide.addText(slideData.date, {
+                x: 0.5, y: 6, w: 4.5, h: 0.6,
+                fontSize: 18, color: "CCCCCC",
+                fontFace: theme.fontFace || "Yu Gothic Medium"
+              });
+            }
+            if (slideData.presenter) {
+              slide.addText(slideData.presenter, {
+                x: 0.5, y: 6.6, w: 4.5, h: 0.6,
+                fontSize: 18, color: "CCCCCC",
+                fontFace: theme.fontFace || "Yu Gothic Medium"
+              });
+            }
+          } else if (slideData.type === "closing") {
+            // クロージングスライド
+            slide.background = { color: (theme.primaryColor || "#1a73e8").replace("#", "") };
+            slide.addText(slideData.title || "Thank You", {
+              x: 0, y: 2.5, w: 13.33, h: 1.4,
+              fontSize: 42, bold: true, color: "FFFFFF",
+              align: "center", fontFace: theme.fontFace || "Yu Gothic Medium"
+            });
+            if (slideData.subtitle) {
+              slide.addText(slideData.subtitle, {
+                x: 0, y: 4.4, w: 13.33, h: 0.8,
+                fontSize: 20, color: "EEEEEE",
+                align: "center", fontFace: theme.fontFace || "Yu Gothic Medium"
+              });
+            }
+          } else {
+            // コンテンツスライド
+            slide.addText(slideData.title || "スライド", {
+              x: 0.5, y: 0.5, w: 12.33, h: 0.8,
+              fontSize: 30, bold: true, color: (theme.textColor || "#1f1f1f").replace("#", ""),
+              fontFace: theme.fontFace || "Yu Gothic Medium"
+            });
+            
+            if (Array.isArray(slideData.points)) {
+              const bulletText = slideData.points.map(function(p) {
+                return { 
+                  text: p, 
+                  options: { 
+                    bullet: true,
+                    fontSize: 18,
+                    color: (theme.textColor || "#1f1f1f").replace("#", ""),
+                    fontFace: theme.fontFace || "Yu Gothic Medium"
+                  } 
+                };
+              });
+              slide.addText(bulletText, {
+                x: 0.5, y: 1.5, w: 12.33, h: 5
+              });
+            }
+          }
+        });
+
+        // ダウンロード
+        await pptx.writeFile({ fileName: fileName });
+        updateStatus("success", "PPTXを生成しました");
+      } catch (err) {
+        console.error('Generation error:', err);
+        updateStatus("error", "生成に失敗しました");
+      } finally {
+        elements.generateBtn.disabled = false;
+      }
+    }
+
+    function attachEventHandlers() {
+      elements.formatJsonBtn.addEventListener("click", function() { formatJson(true); });
+      elements.loadPresetBtn.addEventListener("click", function() {
+        const presetId = elements.presetSelect.value;
+        loadPreset(presetId);
+      });
+      elements.presetSelect.addEventListener("change", function() {
+        const preset = getPresetById(elements.presetSelect.value);
+        updateStatus("info", preset.label + " を選択中です");
+      });
+      elements.importJsonInput.addEventListener("change", handleFileImport);
+      elements.downloadJsonBtn.addEventListener("click", handleDownloadJson);
+      elements.generateBtn.addEventListener("click", handleGenerate);
+      elements.slideDataInput.addEventListener("input", function() {
+        updateStatus("info", "編集中です");
+        persistSlideData();
+      });
+      
+      [
+        elements.fileNameInput,
+        elements.revisionInput,
+        elements.metaAuthorInput,
+        elements.metaCompanyInput,
+        elements.metaSubjectInput,
+        elements.metaTitleInput,
+        elements.primaryColorInput,
+        elements.secondaryColorInput,
+        elements.backgroundColorInput,
+        elements.accentBackgroundInput,
+        elements.textColorInput,
+        elements.subtleTextColorInput,
+        elements.fontFaceInput,
+        elements.fallbackFontsInput,
+        elements.slideMarginInput,
+        elements.footerTextInput,
+        elements.autoFormatCheckbox
+      ].forEach(function(input) {
+        if (input) {
+          input.addEventListener("change", persistTheme);
+        }
+      });
+    }
+
+    function setDefaultFormValues() {
+      elements.fileNameInput.value = "majin-presentation";
+      elements.metaTitleInput.value = "Generated Presentation";
+      elements.metaAuthorInput.value = "Majin PowerPoint Generator";
+      elements.metaCompanyInput.value = "";
+      elements.metaSubjectInput.value = "Auto generated presentation";
+      elements.revisionInput.value = "1";
+      elements.footerTextInput.value = "Your Company 2025";
+    }
+
+    function init() {
+      // ライブラリ読み込みチェック
+      setTimeout(function() {
+        checkLibraries();
+      }, 100);
+      
+      populatePresetSelect();
+      setDefaultFormValues();
+      const restored = restoreFromStorage();
+      if (!restored) {
+        loadPreset(DEFAULT_PRESET_ID, { announce: false });
+        updateStatus("info", "プリセットを読み込みました");
+      }
+      attachEventHandlers();
+    }
+
+    // ページ読み込み完了後に初期化
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
